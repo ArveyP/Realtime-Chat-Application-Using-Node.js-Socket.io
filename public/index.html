@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Networks Chat</title>
+<script defer src="/socket.io/socket.io.js"></script>
+<script defer src="script.js"></script>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #e8eef3;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+}
+
+.app {
+  width: 100%;
+  max-width: 1200px;
+  height: 95vh;
+  background: white;
+  display: flex;
+  border-radius: 0;
+  overflow: hidden;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.1);
+}
+
+.users {
+  width: 300px;
+  background: #0a1929;
+  padding: 0;
+  border-right: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  background: #0a1929;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.app-logo {
+  width: 32px;
+  height: 32px;
+  background: #5b7fff;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: bold;
+  font-size: 18px;
+}
+
+.app-name {
+  color: white;
+  font-size: 18px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.menu-dots {
+  color: white;
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.search-bar {
+  padding: 16px 20px;
+  background: #0a1929;
+}
+
+.search-bar input {
+  width: 100%;
+  padding: 10px 16px;
+  padding-left: 36px;
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 14px;
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="rgba(255,255,255,0.5)" viewBox="0 0 16 16"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/></svg>');
+  background-repeat: no-repeat;
+  background-position: 12px center;
+}
+
+.search-bar input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.search-bar input:focus {
+  outline: none;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+#broadcast-btn {
+  width: 76%;
+  margin: 16px 20px;
+  margin-right: 20px;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #5b7fff;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  transition: all 0.2s ease;
+  text-align: left;
+}
+
+#broadcast-btn:hover {
+  background: #4a63cc;
+  transform: translateX(2px);
+}
+
+#users-list {
+  list-style: none;
+  overflow-y: auto;
+  flex: 1;
+  background: #0a1929;
+}
+
+#users-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+#users-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#users-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+}
+
+.users li {
+  background: transparent;
+  margin: 0;
+  padding: 16px 20px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s ease;
+  border-left: 3px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: white;
+}
+
+.users li:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-left-color: #5b7fff;
+}
+
+.users li::before {
+  content: '';
+  width: 40px;
+  height: 40px;
+  background-image: var(--avatar-url);
+  background-size: cover;
+  background-position: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.users li[data-user]::before {
+  background-image: var(--avatar-url);
+}
+
+.notify {
+  position: absolute;
+  top: 20px;
+  left: 44px;
+  width: 10px;
+  height: 10px;
+  background: #10b981;
+  border-radius: 50%;
+  border: 2px solid #0a1929;
+  display: none;
+}
+
+.chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #f8fafc;
+}
+
+.header {
+  background: white;
+  color: #1e293b;
+  padding: 20px 24px;
+  font-size: 18px;
+  font-weight: 600;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header::before {
+  content: '';
+  width: 40px;
+  height: 40px;
+  background-size: cover;
+  background-position: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.header::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: #10b981;
+  border-radius: 50%;
+  margin-left: auto;
+}
+
+#messages {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+#messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#messages::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+.msg {
+  max-width: 60%;
+  width: fit-content;
+  padding: 12px 16px;
+  word-wrap: break-word;
+  border-radius: 12px;
+  line-height: 1.5;
+  font-size: 15px;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.msg::before {
+  content: '';
+  width: 28px;
+  height: 28px;
+  background-size: cover;
+  background-position: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+  order: -1;
+}
+
+.msg-content {
+  flex: 1;
+}
+
+.self {
+  margin-left: auto;
+  background: #5b7fff;
+  color: white;
+  border-bottom-right-radius: 4px;
+  flex-direction: row-reverse;
+}
+
+.self::before {
+  order: 1;
+  background-size: cover;
+  background-position: center;
+}
+
+.self::after {
+  content: '';
+  position: absolute;
+  bottom: 8px;
+  right: -20px;
+  width: 20px;
+  height: 20px;
+  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="%2393c5fd"/></svg>');
+  background-size: contain;
+}
+
+.other {
+  margin-right: auto;
+  background: white;
+  color: #1e293b;
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.other::after {
+  content: '';
+  position: absolute;
+  bottom: 8px;
+  left: -20px;
+  width: 20px;
+  height: 20px;
+  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="%23e0e7ff"/></svg>');
+  background-size: contain;
+}
+
+.time {
+  font-size: 11px;
+  margin-top: 4px;
+  opacity: 0.7;
+}
+
+.self .time {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.other .time {
+  color: #64748b;
+}
+
+/* ===== IMAGE MESSAGE FIX ===== */
+.msg img {
+  max-width: 320px;      /* 🔥 BIGGER IMAGE */
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  display: block;
+  background: white;    /* separates image from blue */
+  padding: 4px;
+}
+
+/* Image messages can be wider */
+.msg:has(img) {
+  max-width: 75%;
+  padding: 8px;
+}
+
+/* Remove bubble background for image messages */
+.msg.self:has(img),
+.msg.other:has(img) {
+  background: transparent;
+  box-shadow: none;
+}
+
+
+form {
+  display: flex;
+  padding: 20px 24px;
+  border-top: 1px solid #e2e8f0;
+  gap: 12px;
+  background: white;
+  align-items: center;
+}
+
+#image-btn {
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 20px;
+  color: #64748b;
+  transition: all 0.2s ease;
+}
+
+#image-btn:hover {
+  background: #f1f5f9;
+}
+
+#message-input {
+  flex: 1;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 24px;
+  font-size: 15px;
+  background: #f1f5f9;
+  font-family: inherit;
+}
+
+#message-input::placeholder {
+  color: #94a3b8;
+}
+
+#message-input:focus {
+  outline: none;
+  background: #e2e8f0;
+}
+
+form button[type="submit"] {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: #5b7fff;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 20px;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+form button[type="submit"]:hover {
+  background: #4a63cc;
+  transform: scale(1.05);
+}
+
+form button[type="submit"]:active {
+  transform: scale(0.95);
+}
+
+form button[type="submit"]::before {
+  content: '➤';
+}
+</style>
+<script>
+// Generate random avatars for users
+document.addEventListener('DOMContentLoaded', function() {
+  const usersList = document.getElementById('users-list');
+  const messagesDiv = document.getElementById('messages');
+  const chatHeader = document.querySelector('.header');
+  let currentChatUser = 'Broadcast';
+  
+  // Function to get avatar - use first letter of username with consistent color
+  function getAvatarUrl(username) {
+    const firstLetter = username.charAt(0).toUpperCase();
+    // Generate EXACTLY consistent color based on username using better hash
+    let hash = 0;
+    for (let i = 0; i < username.length; i++) {
+      const char = username.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32bit integer
+    }
+    // Use absolute value and modulo to ensure positive hue
+    const hue = Math.abs(hash) % 360;
+    const color = `hsl(${hue}, 70%, 50%)`;
+    
+    return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="${encodeURIComponent(color)}"/><text x="20" y="27" font-size="18" font-weight="bold" text-anchor="middle" fill="white">${firstLetter}</text></svg>`;
+  }
+  
+  // Set initial header avatar - use emoji for broadcast
+  const broadcastAvatar = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="%235b7fff"/><text x="20" y="26" font-size="20" text-anchor="middle" fill="white">🌐</text></svg>`;
+  chatHeader.style.setProperty('--header-avatar', `url('${broadcastAvatar}')`);
+  
+  // Observer to add avatars to dynamically added users
+  const userObserver = new MutationObserver(function(mutations) {
+    mutations.forEach(function(mutation) {
+      mutation.addedNodes.forEach(function(node) {
+        if (node.nodeType === 1 && node.tagName === 'LI') {
+          const username = node.textContent.trim();
+          const avatarUrl = getAvatarUrl(username);
+          node.style.setProperty('--avatar-url', `url('${avatarUrl}')`);
+          node.setAttribute('data-user', username);
+        }
+      });
+    });
+  });
+  
+  userObserver.observe(usersList, { childList: true });
+  
+  // Handle existing users
+  usersList.querySelectorAll('li').forEach(function(li) {
+    const username = li.textContent.trim();
+    const avatarUrl = getAvatarUrl(username);
+    li.style.setProperty('--avatar-url', `url('${avatarUrl}')`);
+    li.setAttribute('data-user', username);
+  });
+  
+  // Observer to add avatars to messages
+  const messageObserver = new MutationObserver(function(mutations) {
+    mutations.forEach(function(mutation) {
+      mutation.addedNodes.forEach(function(node) {
+        if (node.nodeType === 1 && node.classList.contains('msg')) {
+          let avatarUrl;
+          if (node.classList.contains('self')) {
+            // Use a fixed avatar for self - using the username from socket or default
+            const selfUsername = node.getAttribute('data-sender') || 'me';
+            avatarUrl = getAvatarUrl(selfUsername);
+          } else if (node.classList.contains('other')) {
+            // Get the sender's username from the message
+            const senderUsername = node.getAttribute('data-sender') || currentChatUser;
+            // Check if it's broadcast channel
+            if (senderUsername === 'Broadcast' || currentChatUser === 'Broadcast') {
+              avatarUrl = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="%235b7fff"/><text x="14" y="18" font-size="14" text-anchor="middle" fill="white">🌐</text></svg>`;
+            } else {
+              const firstLetter = senderUsername.charAt(0).toUpperCase();
+              let hash = 0;
+              for (let i = 0; i < senderUsername.length; i++) {
+                const char = senderUsername.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+              }
+              const hue = Math.abs(hash) % 360;
+              const color = `hsl(${hue}, 70%, 50%)`;
+              avatarUrl = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="${encodeURIComponent(color)}"/><text x="14" y="18" font-size="13" font-weight="bold" text-anchor="middle" fill="white">${firstLetter}</text></svg>`;
+            }
+          }
+          node.style.setProperty('--msg-avatar', `url('${avatarUrl}')`);
+        }
+      });
+    });
+  });
+  
+  messageObserver.observe(messagesDiv, { childList: true });
+  
+  // Handle existing messages
+  messagesDiv.querySelectorAll('.msg').forEach(function(msg) {
+    let avatarUrl;
+    if (msg.classList.contains('self')) {
+      const selfUsername = msg.getAttribute('data-sender') || 'me';
+      avatarUrl = getAvatarUrl(selfUsername);
+    } else if (msg.classList.contains('other')) {
+      const senderUsername = msg.getAttribute('data-sender') || currentChatUser;
+      if (senderUsername === 'Broadcast' || currentChatUser === 'Broadcast') {
+        avatarUrl = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="%235b7fff"/><text x="14" y="18" font-size="14" text-anchor="middle" fill="white">🌐</text></svg>`;
+      } else {
+        const firstLetter = senderUsername.charAt(0).toUpperCase();
+        let hash = 0;
+        for (let i = 0; i < senderUsername.length; i++) {
+          const char = senderUsername.charCodeAt(i);
+          hash = ((hash << 5) - hash) + char;
+          hash = hash & hash;
+        }
+        const hue = Math.abs(hash) % 360;
+        const color = `hsl(${hue}, 70%, 50%)`;
+        avatarUrl = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="${encodeURIComponent(color)}"/><text x="14" y="18" font-size="13" font-weight="bold" text-anchor="middle" fill="white">${firstLetter}</text></svg>`;
+      }
+    }
+    msg.style.setProperty('--msg-avatar', `url('${avatarUrl}')`);
+  });
+  
+  // Handle user clicks to update header avatar
+  usersList.addEventListener('click', function(e) {
+    const li = e.target.closest('li');
+    if (li) {
+      const username = li.getAttribute('data-user') || li.textContent.trim();
+      currentChatUser = username;
+      const avatarUrl = getAvatarUrl(username);
+      chatHeader.style.setProperty('--header-avatar', `url('${avatarUrl}')`);
+    }
+  });
+  
+  // Handle broadcast button click
+  const broadcastBtn = document.getElementById('broadcast-btn');
+  if (broadcastBtn) {
+    broadcastBtn.addEventListener('click', function() {
+      currentChatUser = 'Broadcast';
+      const broadcastAvatar = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="%235b7fff"/><text x="20" y="26" font-size="20" text-anchor="middle" fill="white">🌐</text></svg>`;
+      chatHeader.style.setProperty('--header-avatar', `url('${broadcastAvatar}')`);
+    });
+  }
+});
+</script>
+<style>
+.msg::before {
+  background-image: var(--msg-avatar) !important;
+}
+.header::before {
+  background-image: var(--header-avatar) !important;
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <div class="users">
+    <div class="app-header">
+      <div class="app-logo">💬</div>
+      <div class="app-name">Chatapp</div>
+      <div class="menu-dots">⋮</div>
+    </div>
+    
+    <div class="search-bar">
+      <input type="text" placeholder="Search here...">
+    </div>
+
+    <button id="broadcast-btn">🌐 Broadcast Channel</button>
+    <ul id="users-list"></ul>
+  </div>
+
+  <div class="chat">
+    <div class="header" id="chat-title">🌐 Public Broadcast</div>
+    <div id="messages"></div>
+
+    <form id="message-form">
+      <input type="file" id="image-input" accept="image/*" hidden>
+      <button type="button" id="image-btn">📎</button>
+      <input id="message-input" placeholder="Send a message..." autocomplete="off">
+      <button type="submit"></button>
+    </form>
+  </div>
+</div>
+</body>
+</html>
